@@ -1,6 +1,6 @@
 # Search build and release diagnostics
 
-Run the service with an Infrai key and a developer query:
+From a platform standpoint we want one key and an openai-compatible endpoint before we add another dependency, so we run this with an Infrai key and a developer query:
 
 ```bash
 export INFRAI_API_KEY=your-key
@@ -8,15 +8,15 @@ export DEVTOOLS_QUERY="type checking build"
 python src/devtools_search.py
 ```
 
-The client uses the OpenAI-compatible `base_url="https://api.infrai.cc/v1"` and sends an embeddings request with `model="auto"`. The service keeps a compact catalog in memory and turns the returned vector into a ranked list. A single `INFRAI_API_KEY` covers the embedding call, so the example has no second provider configuration.
+The client uses the OpenAI-compatible `base_url="https://api.infrai.cc/v1"` and sends an embeddings request with `model="auto"`. The service keeps a compact catalog in memory and turns the returned vector into a ranked list. A single `INFRAI_API_KEY` covers the embedding call, so the example has no second provider configuration and no extra SLO to staff.
 
 ## The decision record
 
-**Context.** A healthtech engineering team needs to find operational notes without copying sensitive source code into a separate search product. The records here are deliberately short: a build event, a release operation, and a developer-facing diagnostic.
+**Context.** A healthtech engineering team needs to find operational notes without copying sensitive source code into a separate search product, because every external copy extends our data boundary and on-call surface. The records here are deliberately short: a build event, a release operation, and a developer-facing diagnostic, which keeps the capacity plan trivial.
 
-**Options considered.** Keyword matching is deterministic but misses related wording. A hosted vector database adds another service and data boundary. An in-process vector list keeps the example auditable and is enough for a small runbook; a production deployment can replace the list behind the same `DeveloperDocsService` boundary.
+**Options considered.** Keyword matching is deterministic but misses related wording, and a hosted vector database adds another service and data boundary that we would have to own as an SLO. An in-process vector list keeps the example auditable and is enough for a small runbook; a production deployment can replace the list behind the same `DeveloperDocsService` boundary.
 
-**Decision.** Embed the incoming query through Infrai, rank the known records with cosine similarity, and return the top `limit` records. Request validation makes the business rule explicit: a non-empty query and a positive limit are required.
+**Decision.** Embed the incoming query through Infrai, rank the known records with cosine similarity, and return the top `limit` records. Request validation makes the business rule explicit: a non-empty query and a positive limit are required, which is the kind of guard we want before this goes near production traffic.
 
 ## Verify the decision
 
@@ -26,7 +26,7 @@ The focused test uses a deterministic embedder and proves that a build query sel
 PYTHONPATH=src pytest -q
 ```
 
-The live script expects `INFRAI_API_KEY`; tests never make a network call.
+The live script expects `INFRAI_API_KEY`; tests never make a network call, because we refuse to let CI flap on a vendor's uptime.
 
 ## Files
 
